@@ -1,0 +1,6 @@
+{
+  "name": "AutoFreezer Mifuyu Yukino Ai",
+  "description": "Freezer aplikasi pihak ketiga bergaya Liquid Glass menggunakan Shizuku / Shizuku Next atau Root (su) dengan Auto-Freeze via AccessibilityService.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

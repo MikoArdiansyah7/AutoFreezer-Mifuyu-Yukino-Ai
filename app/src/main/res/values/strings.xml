@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">AutoFreezer Mifuyu Yukino Ai</string>
+    <string name="accessibility_service_description">Memantau aplikasi yang dibuka dari AutoFreezer Mifuyu Yukino Ai Service dan membekukannya kembali secara otomatis saat keluar.</string>
+    <string name="accessibility_service_label">AutoFreezer Mifuyu Yukino Ai</string>
+</resources>
