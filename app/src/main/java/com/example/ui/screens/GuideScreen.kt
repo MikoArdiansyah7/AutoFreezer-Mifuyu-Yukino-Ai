@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeveloperMode
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.ButtonDefaults
@@ -171,13 +171,9 @@ fun GuideScreen(
                 GuideStepCard(
                     stepLabel = strings.guideStepPrefix(5),
                     title = strings.guideStep5Title,
-                    icon = Icons.Filled.Build,
+                    icon = Icons.Filled.Layers,
                     body = strings.guideStep5Body,
-                    codeSnippet = "./gradlew assembleDebug",
-                    copyLabel = strings.copyLabel,
-                    onCopySnippet = {
-                        copyToClipboard(context, "Gradle APK", "./gradlew assembleDebug", strings.gateCopiedToast)
-                    }
+                    copyLabel = strings.copyLabel
                 )
             }
         }

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppLanguage
 import com.example.model.ExecutionMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,7 @@ object AutoFreezeStateHolder {
 
     @Volatile
     private var initialized = false
+    private val loadedDeferred = CompletableDeferred<Unit>()
 
     private val _delaySeconds = MutableStateFlow(3)
     val delaySeconds: StateFlow<Int> = _delaySeconds.asStateFlow()
@@ -68,15 +70,24 @@ object AutoFreezeStateHolder {
             initialized = true
             val appContext = context.applicationContext
             scope.launch {
-                val prefs = appContext.autoFreezeDataStore.data.first()
-                _delaySeconds.value = prefs[KEY_DELAY_SECONDS] ?: 3
-                _freezeOnScreenOff.value = prefs[KEY_FREEZE_ON_SCREEN_OFF] ?: true
-                _pinnedPackages.value = prefs[KEY_PINNED_PACKAGES] ?: emptySet()
-                _currentMonitoredPackage.value = prefs[KEY_MONITORED_PACKAGE]?.takeIf { it.isNotBlank() }
-                _language.value = AppLanguage.fromCode(prefs[KEY_LANGUAGE])
-                _executionMode.value = ExecutionMode.fromName(prefs[KEY_EXECUTION_MODE])
+                try {
+                    val prefs = appContext.autoFreezeDataStore.data.first()
+                    _delaySeconds.value = prefs[KEY_DELAY_SECONDS] ?: 3
+                    _freezeOnScreenOff.value = prefs[KEY_FREEZE_ON_SCREEN_OFF] ?: true
+                    _pinnedPackages.value = prefs[KEY_PINNED_PACKAGES] ?: emptySet()
+                    _currentMonitoredPackage.value = prefs[KEY_MONITORED_PACKAGE]?.takeIf { it.isNotBlank() }
+                    _language.value = AppLanguage.fromCode(prefs[KEY_LANGUAGE])
+                    _executionMode.value = ExecutionMode.fromName(prefs[KEY_EXECUTION_MODE])
+                } finally {
+                    loadedDeferred.complete(Unit)
+                }
             }
         }
+    }
+
+    suspend fun awaitLoaded(context: Context) {
+        init(context)
+        loadedDeferred.await()
     }
 
     fun setDelaySeconds(context: Context, seconds: Int) {
