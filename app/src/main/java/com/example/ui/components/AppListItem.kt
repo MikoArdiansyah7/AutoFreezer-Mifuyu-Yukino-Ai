@@ -27,25 +27,27 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import com.example.model.ManagedAppInfo
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.FrostCyanBright
+
+private val APP_CARD_SHAPE = RoundedCornerShape(22.dp)
+private val APP_ICON_SHAPE = RoundedCornerShape(14.dp)
+private val STATUS_BADGE_SHAPE = RoundedCornerShape(8.dp)
+private val FROZEN_GRAYSCALE_FILTER = ColorFilter.colorMatrix(
+    ColorMatrix().apply { setToSaturation(0.12f) }
+)
 
 @Composable
 fun AppListItem(
@@ -58,26 +60,16 @@ fun AppListItem(
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val iconBitmap: ImageBitmap? = remember(app.packageName, app.icon) {
-        try {
-            app.icon?.toBitmap(width = 112, height = 112)?.asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    val grayscaleFilter = remember {
-        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.12f) })
-    }
-
     val borderAccent = if (isMonitored) FrostCyanBright else null
+    val iconBitmap = app.iconBitmap
 
     LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("app_card_${app.packageName}"),
-        shape = RoundedCornerShape(22.dp),
+        shape = APP_CARD_SHAPE,
         borderAccent = borderAccent,
+        enablePressScale = false,
         onClick = if (!isBusy) onCardClick else null
     ) {
         Row(
@@ -96,17 +88,17 @@ fun AppListItem(
                         bitmap = iconBitmap,
                         contentDescription = app.appName,
                         contentScale = ContentScale.Crop,
-                        colorFilter = if (app.isFrozen) grayscaleFilter else null,
+                        alpha = if (app.isFrozen) 0.58f else 1f,
+                        colorFilter = if (app.isFrozen) FROZEN_GRAYSCALE_FILTER else null,
                         modifier = Modifier
                             .size(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .alpha(if (app.isFrozen) 0.58f else 1f)
+                            .clip(APP_ICON_SHAPE)
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(APP_ICON_SHAPE)
                             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -272,7 +264,7 @@ private fun StatusBadge(
     }
 
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = STATUS_BADGE_SHAPE,
         color = bgColor
     ) {
         Row(

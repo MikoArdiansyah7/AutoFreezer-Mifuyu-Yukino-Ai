@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,32 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AppLanguage
 import kotlinx.coroutines.delay
+
+private val WALLPAPER_SCRIM_BRUSH = Brush.verticalGradient(
+    colors = listOf(
+        Color(0x52050B14),
+        Color(0x3607111E),
+        Color(0x6E040A12)
+    )
+)
+
+private val DEFAULT_GLASS_COLOR = Color(0xFF07121E).copy(alpha = 0.56f)
+
+private val DEFAULT_SPECULAR_BRUSH = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.17f),
+        Color(0xFF7DD3FC).copy(alpha = 0.06f),
+        Color.Transparent
+    )
+)
+
+private val DEFAULT_BORDER_BRUSH = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.48f),
+        Color(0xFF7DD3FC).copy(alpha = 0.25f),
+        Color.White.copy(alpha = 0.14f)
+    )
+)
 
 @Composable
 fun LiquidGlassWallpaperBackground(
@@ -82,15 +109,7 @@ fun LiquidGlassWallpaperBackground(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x52050B14),
-                            Color(0x3607111E),
-                            Color(0x6E040A12)
-                        )
-                    )
-                )
+                .background(WALLPAPER_SCRIM_BRUSH)
         )
 
         content()
@@ -104,23 +123,15 @@ fun LiquidGlassCard(
     tintColor: Color? = null,
     borderAccent: Color? = null,
     enableShimmer: Boolean = false,
+    enablePressScale: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.975f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "glassPressScale"
-    )
+    val baseGlass = tintColor ?: DEFAULT_GLASS_COLOR
 
-    val shimmerOffset = if (enableShimmer) {
+    val specularBrush = if (enableShimmer) {
         val transition = rememberInfiniteTransition(label = "liquidShimmer")
-        val shift by transition.animateFloat(
+        val shimmerOffset by transition.animateFloat(
             initialValue = -200f,
             targetValue = 900f,
             animationSpec = infiniteRepeatable(
@@ -129,14 +140,6 @@ fun LiquidGlassCard(
             ),
             label = "shimmerShift"
         )
-        shift
-    } else {
-        0f
-    }
-
-    val baseGlass = tintColor ?: Color(0xFF07121E).copy(alpha = 0.56f)
-
-    val specularBrush = if (enableShimmer) {
         Brush.linearGradient(
             colors = listOf(
                 Color.White.copy(alpha = 0.16f),
@@ -148,62 +151,81 @@ fun LiquidGlassCard(
             end = Offset(shimmerOffset + 420f, 360f)
         )
     } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.17f),
-                Color(0xFF7DD3FC).copy(alpha = 0.06f),
-                Color.Transparent
-            )
-        )
+        DEFAULT_SPECULAR_BRUSH
     }
 
-    val borderBrush = if (borderAccent != null) {
-        Brush.linearGradient(
-            colors = listOf(
-                borderAccent.copy(alpha = 0.85f),
-                Color.White.copy(alpha = 0.42f),
-                borderAccent.copy(alpha = 0.45f)
+    val borderBrush = remember(borderAccent) {
+        if (borderAccent != null) {
+            Brush.linearGradient(
+                colors = listOf(
+                    borderAccent.copy(alpha = 0.85f),
+                    Color.White.copy(alpha = 0.42f),
+                    borderAccent.copy(alpha = 0.45f)
+                )
             )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.48f),
-                Color(0xFF7DD3FC).copy(alpha = 0.25f),
-                Color.White.copy(alpha = 0.14f)
-            )
-        )
+        } else {
+            DEFAULT_BORDER_BRUSH
+        }
     }
 
-    val clickableMod = if (onClick != null) {
-        Modifier
-            .clip(shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(color = Color.White),
-                onClick = onClick
-            )
-    } else {
-        Modifier.clip(shape)
-    }
+    val borderStroke = remember(borderBrush) { BorderStroke(1.dp, borderBrush) }
 
-    Surface(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+    if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val scaleModifier = if (enablePressScale) {
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val pressScale by animateFloatAsState(
+                targetValue = if (isPressed) 0.975f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "glassPressScale"
+            )
+            Modifier.graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
             }
-            .then(clickableMod)
-            .border(BorderStroke(1.dp, borderBrush), shape),
-        shape = shape,
-        color = baseGlass,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Box(
-            modifier = Modifier.background(specularBrush),
-            content = content
-        )
+        } else {
+            Modifier
+        }
+
+        Surface(
+            modifier = modifier
+                .then(scaleModifier)
+                .clip(shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(color = Color.White),
+                    onClick = onClick
+                ),
+            shape = shape,
+            color = baseGlass,
+            border = borderStroke,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Box(
+                modifier = Modifier.background(specularBrush),
+                content = content
+            )
+        }
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = baseGlass,
+            border = borderStroke,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Box(
+                modifier = Modifier.background(specularBrush),
+                content = content
+            )
+        }
     }
 }
 
@@ -213,25 +235,27 @@ fun AnimatedGlassEntrance(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    var visible by remember { mutableStateOf(false) }
+    var visible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (delayMillis > 0) delay(delayMillis.toLong())
-        visible = true
+        if (!visible) {
+            if (delayMillis > 0) delay(delayMillis.toLong())
+            visible = true
+        }
     }
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(animationSpec = tween(320)) +
+        enter = fadeIn(animationSpec = tween(260)) +
             slideInVertically(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioLowBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 ),
-                initialOffsetY = { it / 5 }
+                initialOffsetY = { it / 6 }
             ) +
             scaleIn(
-                animationSpec = tween(300),
-                initialScale = 0.96f
+                animationSpec = tween(240),
+                initialScale = 0.97f
             )
     ) {
         content()

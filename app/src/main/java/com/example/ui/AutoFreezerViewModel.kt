@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppRepository
@@ -20,6 +21,7 @@ import com.example.shizuku.PrivilegeExecutor
 import com.example.shizuku.RootShellHelper
 import com.example.shizuku.ShizukuHelper
 import com.example.ui.i18n.AppStrings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +31,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class AutoFreezerUiState(
     val allApps: List<ManagedAppInfo> = emptyList(),
     val filteredApps: List<ManagedAppInfo> = emptyList(),
@@ -196,11 +200,13 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
             activeCount = f.apps.count { !it.isFrozen },
             pinnedCount = f.apps.count { it.isPinnedToFreezer }
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AutoFreezerUiState()
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = AutoFreezerUiState()
+        )
 
     init {
         AutoFreezeStateHolder.init(appContext)

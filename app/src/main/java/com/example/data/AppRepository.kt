@@ -4,17 +4,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import com.example.model.ManagedAppInfo
 import com.example.shizuku.ShizukuHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 class AppRepository(context: Context) {
 
     private val appContext = context.applicationContext
     private val pm = appContext.packageManager
+    private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
 
     fun buildSafetyWhitelist(): Set<String> {
         val whitelist = mutableSetOf<String>()
@@ -101,8 +107,14 @@ class AppRepository(context: Context) {
                     "-"
                 }
 
-                val icon = try {
-                    pm.getApplicationIcon(appInfo)
+                val iconBitmap = iconCache[pkgName] ?: try {
+                    val bitmap = pm.getApplicationIcon(appInfo)
+                        .toBitmap(width = 104, height = 104, config = Bitmap.Config.ARGB_8888)
+                    bitmap.prepareToDraw()
+                    bitmap.asImageBitmap().also { img ->
+                        img.prepareToDraw()
+                        iconCache[pkgName] = img
+                    }
                 } catch (_: Exception) {
                     null
                 }
@@ -113,7 +125,7 @@ class AppRepository(context: Context) {
                     versionName = versionName,
                     isFrozen = isFrozen,
                     isPinnedToFreezer = pkgName in pinnedPackages,
-                    icon = icon
+                    iconBitmap = iconBitmap
                 )
             }.sortedWith(
                 compareByDescending<ManagedAppInfo> { it.isPinnedToFreezer }

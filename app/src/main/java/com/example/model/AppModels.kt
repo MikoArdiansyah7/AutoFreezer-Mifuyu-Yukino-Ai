@@ -1,6 +1,7 @@
 package com.example.model
 
-import android.graphics.drawable.Drawable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.ImageBitmap
 
 enum class AppLanguage(val code: String, val shortLabel: String, val fullLabel: String) {
     INDONESIAN("id", "ID", "Bahasa Indonesia"),
@@ -48,11 +49,12 @@ enum class ShizukuStatus {
     READY
 }
 
+@Immutable
 data class ManagedAppInfo(
     val packageName: String,
     val appName: String,
     val versionName: String,
     val isFrozen: Boolean,
     val isPinnedToFreezer: Boolean,
-    val icon: Drawable?
+    val iconBitmap: ImageBitmap?
 )

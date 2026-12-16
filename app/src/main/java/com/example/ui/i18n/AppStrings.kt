@@ -1,9 +1,12 @@
 package com.example.ui.i18n
 
+import androidx.compose.runtime.Immutable
+import com.example.BuildConfig
 import com.example.model.AppFilter
 import com.example.model.AppLanguage
 import com.example.model.AutoFreezeDelayOption
 
+@Immutable
 data class AppStrings(
     val appName: String,
     val appSubtitle: String,
@@ -350,7 +353,7 @@ data class AppStrings(
             bugReportEmail = "mikonvidia@gmail.com",
             sendBugReportBtn = "Kirim Laporan Bug",
             appInfoTitle = "Tentang Aplikasi",
-            appInfoBody = "AutoFreezer Mifuyu Yukino Ai Service v2.0\nMendukung Android 8.0 – 16+ (API 26–36) via Shizuku, Shizuku Next, Sui, dan Root (su).",
+            appInfoBody = "AutoFreezer Mifuyu Yukino Ai Service v${BuildConfig.VERSION_NAME}\nMendukung Android 8.0 – 16+ (API 26–36) via Shizuku, Shizuku Next, Sui, dan Root (su).",
             noEmailAppToast = "Aplikasi email tidak ditemukan. Alamat email telah disalin.",
             noBrowserToast = "Browser tidak ditemukan untuk membuka tautan.",
             monitorTitle = "Monitor Sistem",
@@ -515,7 +518,7 @@ data class AppStrings(
             bugReportEmail = "mikonvidia@gmail.com",
             sendBugReportBtn = "Send Bug Report",
             appInfoTitle = "About App",
-            appInfoBody = "AutoFreezer Mifuyu Yukino Ai Service v2.0\nSupports Android 8.0 – 16+ (API 26–36) via Shizuku, Shizuku Next, Sui, and Root (su).",
+            appInfoBody = "AutoFreezer Mifuyu Yukino Ai Service v${BuildConfig.VERSION_NAME}\nSupports Android 8.0 – 16+ (API 26–36) via Shizuku, Shizuku Next, Sui, and Root (su).",
             noEmailAppToast = "No email app found. Email address copied instead.",
             noBrowserToast = "No browser app found to open the link.",
             monitorTitle = "System Monitor",

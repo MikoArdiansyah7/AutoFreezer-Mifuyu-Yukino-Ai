@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,7 +63,6 @@ import com.example.model.ExecutionMode
 import com.example.model.ManagedAppInfo
 import com.example.ui.AutoFreezerUiState
 import com.example.ui.components.ActivationGateScreen
-import com.example.ui.components.AnimatedGlassEntrance
 import com.example.ui.components.AppListItem
 import com.example.ui.components.LanguageTogglePill
 import com.example.ui.components.LiquidGlassCard
@@ -118,11 +118,14 @@ fun FreezerScreen(
         uiState.allApps.count { it.isPinnedToFreezer && !it.isFrozen }
     }
 
+    val listState = rememberLazyListState()
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 840.dp)
@@ -130,40 +133,36 @@ fun FreezerScreen(
             contentPadding = PaddingValues(top = 14.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "header") {
-                AnimatedGlassEntrance(delayMillis = 0) {
-                    FreezerTopHeader(
-                        frozenCount = uiState.frozenCount,
-                        activeCount = uiState.activeCount,
-                        language = uiState.language,
-                        strings = strings,
-                        onSelectLanguage = onSelectLanguage,
-                        onRefresh = onRefresh
-                    )
-                }
+            item(key = "header", contentType = "header") {
+                FreezerTopHeader(
+                    frozenCount = uiState.frozenCount,
+                    activeCount = uiState.activeCount,
+                    language = uiState.language,
+                    strings = strings,
+                    onSelectLanguage = onSelectLanguage,
+                    onRefresh = onRefresh
+                )
             }
 
-            item(key = "permissions") {
-                AnimatedGlassEntrance(delayMillis = 50) {
-                    PermissionStatusSection(
-                        executionMode = uiState.executionMode,
-                        shizukuStatus = uiState.shizukuStatus,
-                        isRootAvailable = uiState.isRootAvailable,
-                        isAccessibilityEnabled = uiState.isAccessibilityEnabled,
-                        strings = strings,
-                        onPrivilegeAction = {
-                            if (uiState.executionMode == ExecutionMode.ROOT) {
-                                onOpenSettings()
-                            } else {
-                                onOpenShizuku()
-                            }
-                        },
-                        onAccessibilityAction = onAccessibilityAction
-                    )
-                }
+            item(key = "permissions", contentType = "permissions") {
+                PermissionStatusSection(
+                    executionMode = uiState.executionMode,
+                    shizukuStatus = uiState.shizukuStatus,
+                    isRootAvailable = uiState.isRootAvailable,
+                    isAccessibilityEnabled = uiState.isAccessibilityEnabled,
+                    strings = strings,
+                    onPrivilegeAction = {
+                        if (uiState.executionMode == ExecutionMode.ROOT) {
+                            onOpenSettings()
+                        } else {
+                            onOpenShizuku()
+                        }
+                    },
+                    onAccessibilityAction = onAccessibilityAction
+                )
             }
 
-            item(key = "monitored_banner") {
+            item(key = "monitored_banner", contentType = "monitored_banner") {
                 MonitoredAppBanner(
                     appName = uiState.currentMonitoredAppName,
                     packageName = uiState.currentMonitoredPackage,
@@ -173,13 +172,12 @@ fun FreezerScreen(
                 )
             }
 
-            item(key = "search_and_filters") {
-                AnimatedGlassEntrance(delayMillis = 100) {
-                    LiquidGlassCard(shape = RoundedCornerShape(22.dp)) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+            item(key = "search_and_filters", contentType = "search_and_filters") {
+                LiquidGlassCard(shape = RoundedCornerShape(22.dp)) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                             OutlinedTextField(
                                 value = uiState.searchQuery,
                                 onValueChange = onSearchQueryChange,
@@ -308,10 +306,9 @@ fun FreezerScreen(
                         }
                     }
                 }
-            }
 
             if (uiState.isLoading) {
-                item(key = "loading") {
+                item(key = "loading", contentType = "loading") {
                     LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
@@ -331,7 +328,7 @@ fun FreezerScreen(
                     }
                 }
             } else if (uiState.filteredApps.isEmpty()) {
-                item(key = "empty") {
+                item(key = "empty", contentType = "empty") {
                     EmptyAppsState(
                         filter = uiState.selectedFilter,
                         hasSearchQuery = uiState.searchQuery.isNotBlank(),
@@ -341,17 +338,20 @@ fun FreezerScreen(
             } else {
                 items(
                     items = uiState.filteredApps,
-                    key = { it.packageName }
+                    key = { it.packageName },
+                    contentType = { "app_item" }
                 ) { app ->
+                    val cardClick = remember(app) { { onAppCardClick(app) } }
+                    val toggleFreeze = remember(app) { { onToggleFreeze(app) } }
+                    val togglePin = remember(app.packageName) { { onTogglePin(app.packageName) } }
                     AppListItem(
                         app = app,
                         isBusy = uiState.busyPackage == app.packageName || uiState.isBatchFreezing,
                         isMonitored = uiState.currentMonitoredPackage == app.packageName,
                         strings = strings,
-                        onCardClick = { onAppCardClick(app) },
-                        onToggleFreeze = { onToggleFreeze(app) },
-                        onTogglePin = { onTogglePin(app.packageName) },
-                        modifier = Modifier.animateItem()
+                        onCardClick = cardClick,
+                        onToggleFreeze = toggleFreeze,
+                        onTogglePin = togglePin
                     )
                 }
             }
