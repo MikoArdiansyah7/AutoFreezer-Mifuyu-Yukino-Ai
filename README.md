@@ -82,6 +82,21 @@ File APK hasil build akan tersedia di `app/build/outputs/apk/debug/app-debug.apk
 
 ---
 
+## 📋 Riwayat Pembaruan (Setelah v2.0)
+
+### **v2.2** *(Terbaru)*
+- **Scroll Ultra-Mulus (Anti Patah-Patah):** Ikon aplikasi kini di-decode dan disimpan di cache secara asinkron (*background thread*), sehingga gulir daftar aplikasi atas-bawah berjalan ringan tanpa jeda.
+- **Dukungan Refresh Rate Tinggi (60Hz / 90Hz / 120Hz / 144Hz):** Otomatis meminta mode layar dengan refresh rate tertinggi yang didukung perangkat.
+- **Optimasi GPU & Memori:** Pemindahan aset wallpaper ke `drawable-nodpi`, caching gradasi Liquid Glass, dan penghapusan animasi ulang saat scroll bolak-balik.
+
+### **v2.1**
+- **Perlindungan Split-Screen, Floating Window & Overlay:** Aplikasi yang dibuka lewat Freezer tidak lagi ikut ter-freeze saat pengguna membuka aplikasi lain dalam jendela mengambang (*floating window*), layar belah (*split screen*), atau menekan overlay FPS.
+- **Perbaikan Mode "Hanya Saat Layar Mati":** Pendaftaran receiver `ACTION_SCREEN_OFF` yang kompatibel dengan Android 14+ serta sinkronisasi preferensi agar auto-freeze saat layar terkunci berjalan stabil.
+- **Ikon Launcher Tajam (Anti-Blur):** Pembaruan aset ikon adaptif beresolusi penuh di semua kepadatan layar (`mdpi`–`xxxhdpi`).
+- **Pembaruan Panduan Pengguna:** Menambahkan panduan khusus penggunaan mode Split-Screen & Overlay pada Langkah 5 di dalam aplikasi.
+
+---
+
 ## 👨‍💻 Developer & Kontak
 
 - **Developer:** **Khimdev**
