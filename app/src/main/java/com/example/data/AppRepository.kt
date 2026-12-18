@@ -133,6 +133,73 @@ class AppRepository(context: Context) {
             )
         }
 
+    fun getHomeLauncherPackages(): Set<String> {
+        val launchers = mutableSetOf<String>()
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolveHome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.resolveActivity(homeIntent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        }
+        resolveHome?.activityInfo?.packageName?.let { launchers.add(it) }
+
+        val homeActivities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(homeIntent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(homeIntent, PackageManager.MATCH_ALL)
+        }
+        homeActivities.mapNotNullTo(launchers) { it.activityInfo?.packageName }
+        return launchers
+    }
+
+    fun getPickerAndMediaHelperPackages(): Set<String> {
+        val helpers = mutableSetOf<String>()
+        helpers.addAll(STATIC_PICKER_HELPER_PACKAGES)
+
+        val pickerIntents = buildList {
+            add(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
+            add(Intent(Intent.ACTION_GET_CONTENT).setType("*/*"))
+            add(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"))
+            add(Intent(Intent.ACTION_GET_CONTENT).setType("video/*"))
+            add(Intent(Intent.ACTION_GET_CONTENT).setType("audio/*"))
+            add(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
+            add(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+            add(Intent(Intent.ACTION_PICK).setType("*/*"))
+            add(Intent(Intent.ACTION_PICK).setType("image/*"))
+            add(Intent(Intent.ACTION_PICK).setType("video/*"))
+            add(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI))
+            add(Intent(Intent.ACTION_CHOOSER))
+            add(Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+            add(Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE))
+            add(Intent(android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES))
+            }
+        }
+
+        for (intent in pickerIntents) {
+            try {
+                val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentActivities(
+                        intent,
+                        PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                }
+                resolved.mapNotNullTo(helpers) { it.activityInfo?.packageName }
+            } catch (_: Exception) {
+            }
+        }
+
+        helpers.remove(appContext.packageName)
+        helpers.removeAll(getHomeLauncherPackages())
+        return helpers
+    }
+
     fun getAppLabel(packageName: String): String {
         return try {
             val flags = PackageManager.MATCH_DISABLED_COMPONENTS
@@ -173,6 +240,46 @@ class AppRepository(context: Context) {
             "com.google.android.packageinstaller",
             "com.android.phone",
             "com.android.providers.settings"
+        )
+
+        private val STATIC_PICKER_HELPER_PACKAGES = setOf(
+            "com.android.documentsui",
+            "com.google.android.documentsui",
+            "com.android.providers.media",
+            "com.android.providers.media.module",
+            "com.google.android.providers.media.module",
+            "com.android.providers.downloads.ui",
+            "com.android.intentresolver",
+            "com.android.photopicker",
+            "com.google.android.photopicker",
+            "com.miui.resolver",
+            "com.oplus.resolver",
+            "com.coloros.resolver",
+            "com.huawei.android.internal.app",
+            "com.transsion.filemanagerx",
+            "com.google.android.apps.nbu.files",
+            "com.google.android.apps.photos",
+            "com.google.android.apps.docs",
+            "com.sec.android.app.myfiles",
+            "com.sec.android.gallery3d",
+            "com.mi.android.globalFileexplorer",
+            "com.miui.gallery",
+            "com.coloros.filemanager",
+            "com.coloros.gallery3d",
+            "com.oneplus.gallery",
+            "com.vivo.gallery",
+            "com.android.camera",
+            "com.android.camera2",
+            "com.google.android.GoogleCamera",
+            "com.transsion.camera",
+            "com.itel.camera",
+            "com.miui.camera",
+            "com.sec.android.app.camera",
+            "com.oplus.camera",
+            "com.oppo.camera",
+            "com.vivo.camera",
+            "com.android.contacts",
+            "com.google.android.contacts"
         )
     }
 }

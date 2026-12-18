@@ -1,7 +1,7 @@
 # ❄️ AutoFreezer — Mifuyu Yukino Ai Service
 
 <p align="center">
-  <strong>v2.2</strong> · Kotlin & Jetpack Compose · Shizuku / Shizuku Next / Sui & Root (<code>su</code>)
+  <strong>v2.3</strong> · Kotlin & Jetpack Compose · Shizuku / Shizuku Next / Sui & Root (<code>su</code>)
 </p>
 
 <p align="center">
@@ -70,7 +70,10 @@ Aplikasi utilitas Android berbasis **Kotlin** dan **Jetpack Compose** dengan des
 
 ### 📋 Riwayat Pembaruan (Setelah v2.0)
 
-#### **v2.2** *(Terbaru)*
+#### **v2.3** *(Terbaru)*
+- **Aman Saat Upload / Pilih File / Galeri / Kamera:** Saat membuka aplikasi dari Freezer (misalnya Telegram) lalu memilih unggah/lampirkan file yang otomatis membuka File Manager, Galeri, Photo Picker, Kamera, atau Intent Chooser, aplikasi utama tidak lagi ikut ter-freeze dan tetap aktif menunggu proses unggah selesai.
+
+#### **v2.2**
 - **Scroll Ultra-Mulus (Anti Patah-Patah):** Ikon aplikasi di-decode dan disimpan di cache secara asinkron (*background thread*) agar daftar aplikasi bergulir ringan tanpa jeda.
 - **Dukungan Refresh Rate Tinggi (60Hz / 90Hz / 120Hz / 144Hz):** Otomatis meminta mode layar dengan refresh rate tertinggi yang didukung perangkat.
 - **Optimasi GPU & Memori:** Pemindahan tekstur wallpaper ke `drawable-nodpi`, caching gradasi Liquid Glass, dan penghapusan animasi ulang saat scroll bolak-balik.
@@ -143,7 +146,10 @@ An Android utility app built with **Kotlin** and **Jetpack Compose** featuring a
 
 ### 📋 Changelog (Post-v2.0)
 
-#### **v2.2** *(Latest)*
+#### **v2.3** *(Latest)*
+- **Upload, File Picker, Gallery & Camera Flow Protection:** When launching an app from the Freezer (e.g., Telegram) and selecting upload/attach—which opens a File Manager, Gallery, Android Photo Picker, Camera, or Intent Chooser—the monitored app stays alive instead of prematurely auto-freezing mid-upload.
+
+#### **v2.2**
 - **Ultra-Smooth Scrolling:** App icons are pre-decoded and cached asynchronously on background threads for stutter-free list scrolling.
 - **Native High Refresh Rate Support (60Hz / 90Hz / 120Hz / 144Hz):** Automatically requests the highest display refresh rate supported by your screen.
 - **GPU & Memory Optimizations:** Moved wallpaper assets to `drawable-nodpi`, cached Liquid Glass gradient brushes, and removed redundant re-entrance animations while scrolling back and forth.

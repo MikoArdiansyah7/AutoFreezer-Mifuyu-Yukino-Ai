@@ -35,6 +35,14 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
     private var lastMonitoredPkg: String? = null
     private var monitoredSetElapsedMs: Long = 0L
     private var hasObservedMonitoredInForeground: Boolean = false
+    private var lastActiveAppPkg: String? = null
+    private var isInHelperPickerFlow: Boolean = false
+
+    @Volatile
+    private var homeLauncherPackages: Set<String> = emptySet()
+
+    @Volatile
+    private var pickerHelperPackages: Set<String> = emptySet()
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -64,10 +72,32 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
         AutoFreezeStateHolder.init(applicationContext)
         appRepository = AppRepository(applicationContext)
         privilegeExecutor = PrivilegeExecutor.getInstance(applicationContext)
+        refreshPackageClassificationCaches()
+        serviceScope.launch {
+            AutoFreezeStateHolder.packageRefreshEvents.collect {
+                refreshPackageClassificationCaches()
+            }
+        }
         registerReceiver(
             screenOffReceiver,
             IntentFilter(Intent.ACTION_SCREEN_OFF)
         )
+    }
+
+    private fun refreshPackageClassificationCaches() {
+        serviceScope.launch(Dispatchers.IO) {
+            homeLauncherPackages = appRepository.getHomeLauncherPackages()
+            pickerHelperPackages = appRepository.getPickerAndMediaHelperPackages()
+        }
+    }
+
+    private fun ensurePackageCachesLoaded() {
+        if (homeLauncherPackages.isEmpty()) {
+            homeLauncherPackages = appRepository.getHomeLauncherPackages()
+        }
+        if (pickerHelperPackages.isEmpty()) {
+            pickerHelperPackages = appRepository.getPickerAndMediaHelperPackages()
+        }
     }
 
     override fun onDestroy() {
@@ -91,6 +121,8 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
         val monitoredPkg = AutoFreezeStateHolder.currentMonitoredPackage.value ?: run {
             lastMonitoredPkg = null
             hasObservedMonitoredInForeground = false
+            lastActiveAppPkg = null
+            isInHelperPickerFlow = false
             pendingFreezeJob?.cancel()
             pendingFreezeJob = null
             return
@@ -100,11 +132,19 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
             lastMonitoredPkg = monitoredPkg
             monitoredSetElapsedMs = SystemClock.elapsedRealtime()
             hasObservedMonitoredInForeground = false
+            lastActiveAppPkg = null
+            isInHelperPickerFlow = false
             pendingFreezeJob?.cancel()
             pendingFreezeJob = null
+            ensurePackageCachesLoaded()
         }
 
         val eventPkg = event.packageName?.toString()?.takeIf { it.isNotBlank() }
+        val eventClass = event.className?.toString().orEmpty()
+        val isRecentsEvent = eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            eventPkg == "com.android.systemui" &&
+            eventClass.contains("Recents", ignoreCase = true)
+
         val isFullScreenEvent = if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             event.isFullScreen
         } else {
@@ -117,6 +157,8 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
                 (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && eventPkg == monitoredPkg)
             ) {
                 hasObservedMonitoredInForeground = true
+                lastActiveAppPkg = monitoredPkg
+                isInHelperPickerFlow = false
                 pendingFreezeJob?.cancel()
                 pendingFreezeJob = null
                 return
@@ -126,9 +168,9 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
             }
         }
 
-        // Keep app alive if visible in ANY window (fullscreen, split-screen, floating window, behind FPS/chat overlay),
-        // or if the user tapped a non-fullscreen floating window / overlay / IME / system dialog
-        if (shouldKeepMonitoredAppAlive(monitoredPkg, eventPkg, isFullScreenEvent)) {
+        // Keep app alive if visible in ANY window, behind an overlay/floating window,
+        // or during an in-app upload/attach/picker/chooser flow launched from the monitored app
+        if (shouldKeepMonitoredAppAlive(monitoredPkg, eventPkg, isFullScreenEvent, isRecentsEvent)) {
             pendingFreezeJob?.cancel()
             pendingFreezeJob = null
             return
@@ -154,8 +196,8 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
             val effectiveDelayMs = if (actualDelaySeconds > 0) actualDelaySeconds * 1000L else IMMEDIATE_DEBOUNCE_MS
             delay(effectiveDelayMs)
 
-            // Re-verify across all visible windows & focused overlays before freezing
-            if (shouldKeepMonitoredAppAlive(monitoredPkg, eventPkg = null, isFullScreenEvent = true)) {
+            // Re-verify across all visible windows, overlays & active upload/picker flows before freezing
+            if (shouldKeepMonitoredAppAlive(monitoredPkg, eventPkg = null, isFullScreenEvent = true, isRecentsEvent = false)) {
                 pendingFreezeJob = null
                 return@launch
             }
@@ -181,15 +223,34 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
     private fun shouldKeepMonitoredAppAlive(
         monitoredPkg: String,
         eventPkg: String?,
-        isFullScreenEvent: Boolean
+        isFullScreenEvent: Boolean,
+        isRecentsEvent: Boolean
     ): Boolean {
+        ensurePackageCachesLoaded()
+
         if (eventPkg == monitoredPkg) {
             hasObservedMonitoredInForeground = true
+            lastActiveAppPkg = monitoredPkg
+            isInHelperPickerFlow = false
             return true
         }
 
-        // Non-fullscreen popups, floating windows (e.g. Floating WA), or FPS overlays never kill the underlying app
+        // Entering SystemUI Recents means user left the monitored app flow intentionally
+        if (isRecentsEvent) {
+            isInHelperPickerFlow = false
+            lastActiveAppPkg = eventPkg
+            return true
+        }
+
+        // Non-fullscreen popups, bottom-sheet photo pickers, floating windows (e.g. Floating WA), or FPS overlays
         if (!isFullScreenEvent) {
+            if (eventPkg != null &&
+                eventPkg in pickerHelperPackages &&
+                (lastActiveAppPkg == monitoredPkg || isInHelperPickerFlow)
+            ) {
+                isInHelperPickerFlow = true
+                lastActiveAppPkg = eventPkg
+            }
             return true
         }
 
@@ -226,9 +287,13 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
 
         val appWindowPackages = appWindows.map { extractWindowPackage(it) }
 
-        // If TikTok/monitored app is present in ANY active application window (fullscreen, split-screen, behind floating WA)
+        // If monitored app is present in ANY active application window (fullscreen, split-screen, behind floating window)
         if (monitoredPkg in appWindowPackages) {
             hasObservedMonitoredInForeground = true
+            if (appWindowPackages.none { it != null && it in pickerHelperPackages }) {
+                lastActiveAppPkg = monitoredPkg
+                isInHelperPickerFlow = false
+            }
             return true
         }
 
@@ -236,6 +301,34 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
         if (appWindowPackages.any { it == null }) {
             return true
         }
+
+        val focusedAppWin = appWindows.firstOrNull { it.isFocused || it.isActive } ?: appWindows.firstOrNull()
+        val currentTopAppPkg = eventPkg ?: focusedAppWin?.let { extractWindowPackage(it) }
+
+        // Pressing Home / returning to AutoFreezer / Launcher always ends any upload/picker grace flow
+        val exitedToLauncherOrSelf = currentTopAppPkg != null && (
+            currentTopAppPkg in homeLauncherPackages ||
+                currentTopAppPkg == applicationContext.packageName
+            ) || appWindowPackages.any { pkg ->
+            pkg != null && (pkg in homeLauncherPackages || pkg == applicationContext.packageName)
+        }
+        if (exitedToLauncherOrSelf) {
+            isInHelperPickerFlow = false
+            lastActiveAppPkg = currentTopAppPkg ?: appWindowPackages.firstOrNull { it in homeLauncherPackages }
+            return false
+        }
+
+        // Keep monitored app alive when user opened an external file picker, gallery, camera, or chooser directly from it
+        val isHelperWindowActive = (currentTopAppPkg != null && currentTopAppPkg in pickerHelperPackages) ||
+            appWindowPackages.any { it != null && it in pickerHelperPackages }
+        if (isHelperWindowActive && (lastActiveAppPkg == monitoredPkg || isInHelperPickerFlow)) {
+            isInHelperPickerFlow = true
+            lastActiveAppPkg = currentTopAppPkg ?: appWindowPackages.firstOrNull { it in pickerHelperPackages }
+            return true
+        }
+
+        isInHelperPickerFlow = false
+        lastActiveAppPkg = currentTopAppPkg
 
         // Require at least one real non-ignored fullscreen/foreground app or launcher to be confirmed on screen
         val hasConfirmedReplacementApp = appWindowPackages.any { pkg ->
