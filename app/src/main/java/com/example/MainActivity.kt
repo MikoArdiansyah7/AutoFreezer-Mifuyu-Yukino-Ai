@@ -192,6 +192,7 @@ fun AutoFreezerApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val monitorSnapshot by viewModel.monitorSnapshot.collectAsStateWithLifecycle()
     val isMonitorLoading by viewModel.isMonitorLoading.collectAsStateWithLifecycle()
+    val errorLogs by viewModel.errorLogs.collectAsStateWithLifecycle()
     val strings = remember(uiState.language) { AppStrings.forLanguage(uiState.language) }
 
     val navController = rememberNavController()
@@ -391,7 +392,10 @@ fun AutoFreezerApp(
                                 ProfileScreen(
                                     language = uiState.language,
                                     strings = strings,
-                                    onSelectLanguage = viewModel::setLanguage
+                                    errorLogs = errorLogs,
+                                    onSelectLanguage = viewModel::setLanguage,
+                                    onClearErrorLogs = viewModel::clearErrorLogs,
+                                    onBuildErrorReport = viewModel::buildErrorReportText
                                 )
                             }
                         }

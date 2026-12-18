@@ -1,5 +1,6 @@
 package com.example.shizuku
 
+import com.example.data.AppErrorLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
@@ -57,11 +58,15 @@ object RootShellHelper {
     suspend fun setPackageEnabled(packageName: String, enabled: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             if (!PACKAGE_NAME_REGEX.matches(packageName)) {
-                return@withContext Result.failure(IllegalArgumentException("Invalid package: $packageName"))
+                val msg = "Invalid package: $packageName"
+                AppErrorLogger.logError("RootShell", msg)
+                return@withContext Result.failure(IllegalArgumentException(msg))
             }
             val suBin = workingSuPath ?: run {
                 if (!checkRootAvailable()) {
-                    return@withContext Result.failure(IllegalStateException("Root access unavailable"))
+                    val msg = "Root access unavailable"
+                    AppErrorLogger.logError("RootShell", msg)
+                    return@withContext Result.failure(IllegalStateException(msg))
                 }
                 workingSuPath ?: "su"
             }
@@ -78,6 +83,8 @@ object RootShellHelper {
                 val finished = process.waitFor(10, TimeUnit.SECONDS)
                 if (!finished) {
                     process.destroyForcibly()
+                    val msg = "Root command timed out: $cmd"
+                    AppErrorLogger.logError("RootShell", msg)
                     return@withContext Result.failure(IllegalStateException("Root command timed out"))
                 }
                 val output = BufferedReader(InputStreamReader(process.inputStream)).use {
@@ -87,9 +94,12 @@ object RootShellHelper {
                 if (exitCode == 0) {
                     Result.success(Unit)
                 } else {
-                    Result.failure(IllegalStateException(output.ifBlank { "Root command failed ($exitCode)" }))
+                    val msg = output.ifBlank { "Root command failed ($exitCode)" }
+                    AppErrorLogger.logError("RootShell", "$cmd -> $msg")
+                    Result.failure(IllegalStateException(msg))
                 }
             } catch (e: Exception) {
+                AppErrorLogger.logError("RootShell", "Exception running root pm for $packageName", e)
                 Result.failure(e)
             }
         }

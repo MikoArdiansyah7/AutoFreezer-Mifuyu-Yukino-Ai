@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import com.example.data.AppErrorLogger
 import com.example.data.AppRepository
 import com.example.data.AutoFreezeStateHolder
 import com.example.model.AppLanguage
@@ -69,6 +70,7 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate() {
         super.onCreate()
+        AppErrorLogger.init(applicationContext)
         AutoFreezeStateHolder.init(applicationContext)
         appRepository = AppRepository(applicationContext)
         privilegeExecutor = PrivilegeExecutor.getInstance(applicationContext)
@@ -387,11 +389,13 @@ class AutoFreezeAccessibilityService : AccessibilityService() {
             }
             Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
         } else {
-            val errMsg = result.exceptionOrNull()?.message ?: if (isEnglish) {
+            val err = result.exceptionOrNull()
+            val errMsg = err?.message ?: if (isEnglish) {
                 "Failed to freeze $appLabel"
             } else {
                 "Gagal membekukan $appLabel"
             }
+            AppErrorLogger.logError("AutoFreezeService", "Auto-freeze $packageName gagal: $errMsg", err)
             Toast.makeText(applicationContext, errMsg, Toast.LENGTH_SHORT).show()
         }
     }

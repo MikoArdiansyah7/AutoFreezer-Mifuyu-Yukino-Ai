@@ -6,8 +6,10 @@ import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppErrorLogger
 import com.example.data.AppRepository
 import com.example.data.AutoFreezeStateHolder
+import com.example.data.ErrorLogEntry
 import com.example.data.SystemMonitorRepository
 import com.example.data.SystemMonitorSnapshot
 import com.example.model.AppFilter
@@ -88,6 +90,8 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    val errorLogs: StateFlow<List<ErrorLogEntry>> = AppErrorLogger.logs
 
     private fun currentStrings(): AppStrings =
         AppStrings.forLanguage(AutoFreezeStateHolder.language.value)
@@ -209,6 +213,7 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
         )
 
     init {
+        AppErrorLogger.init(appContext)
         AutoFreezeStateHolder.init(appContext)
         refreshAll()
 
@@ -352,11 +357,14 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
                 delay(120L)
                 val launched = repository.launchApp(app.packageName)
                 if (!launched) {
+                    AppErrorLogger.logError("Launch", "Gagal meluncurkan ${app.packageName} setelah unfreeze")
                     _messages.tryEmit(currentStrings().msgLaunchFailedAfterUnfreeze(app.appName))
                 }
             } else {
+                val err = result.exceptionOrNull()
+                AppErrorLogger.logError("UnfreezeLaunch", "Gagal unfreeze ${app.packageName}: ${err?.message}", err)
                 _messages.tryEmit(
-                    result.exceptionOrNull()?.message ?: currentStrings().msgActionFailed(app.appName)
+                    err?.message ?: currentStrings().msgActionFailed(app.appName)
                 )
             }
             _busyPackage.value = null
@@ -396,8 +404,14 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 _messages.tryEmit(msg)
             } else {
+                val err = result.exceptionOrNull()
+                AppErrorLogger.logError(
+                    if (targetFreeze) "Freeze" else "Unfreeze",
+                    "Gagal mengubah status ${app.packageName}: ${err?.message}",
+                    err
+                )
                 _messages.tryEmit(
-                    result.exceptionOrNull()?.message ?: currentStrings().msgActionFailed(app.appName)
+                    err?.message ?: currentStrings().msgActionFailed(app.appName)
                 )
             }
             _busyPackage.value = null
@@ -420,8 +434,10 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
             if (result.isSuccess) {
                 _messages.tryEmit(currentStrings().msgFreezeSuccess(label))
             } else {
+                val err = result.exceptionOrNull()
+                AppErrorLogger.logError("FreezeNow", "Gagal freeze manual $pkg: ${err?.message}", err)
                 _messages.tryEmit(
-                    result.exceptionOrNull()?.message ?: currentStrings().msgActionFailed(label)
+                    err?.message ?: currentStrings().msgActionFailed(label)
                 )
             }
             _busyPackage.value = null
@@ -485,6 +501,8 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
             _isMonitorLoading.value = true
             try {
                 _monitorSnapshot.value = systemMonitorRepository.readSnapshot()
+            } catch (e: Exception) {
+                AppErrorLogger.logError("SystemMonitor", "Gagal membaca statistik sistem", e)
             } finally {
                 _isMonitorLoading.value = false
             }
@@ -552,5 +570,21 @@ class AutoFreezerViewModel(application: Application) : AndroidViewModel(applicat
 
         AutoFreezeStateHolder.addPinnedPackages(appContext, extracted)
         _messages.tryEmit(currentStrings().recoveryImportSuccess(extracted.size))
+    }
+
+    fun clearErrorLogs() {
+        AppErrorLogger.clearLogs()
+        _messages.tryEmit(currentStrings().errorLogClearedToast)
+    }
+
+    fun buildErrorReportText(maxCharsForEmail: Int? = null): String {
+        val current = uiState.value
+        return AppErrorLogger.buildReportText(
+            executionMode = current.executionMode,
+            shizukuStatus = current.shizukuStatus,
+            isRootAvailable = current.isRootAvailable,
+            isAccessibilityEnabled = current.isAccessibilityEnabled,
+            maxCharsForEmail = maxCharsForEmail
+        )
     }
 }

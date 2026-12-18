@@ -11,31 +11,39 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,11 +56,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.ErrorLogEntry
 import com.example.model.AppLanguage
 import com.example.ui.components.AnimatedGlassEntrance
 import com.example.ui.components.LanguageTogglePill
@@ -64,7 +75,10 @@ import com.example.ui.theme.FrostCyanBright
 fun ProfileScreen(
     language: AppLanguage,
     strings: AppStrings,
+    errorLogs: List<ErrorLogEntry>,
     onSelectLanguage: (AppLanguage) -> Unit,
+    onClearErrorLogs: () -> Unit,
+    onBuildErrorReport: (maxCharsForEmail: Int?) -> String,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -305,9 +319,222 @@ fun ProfileScreen(
             }
         }
 
+        // Error Log Viewer & Quick Actions Card
+        item(key = "error_log_card") {
+            AnimatedGlassEntrance(delayMillis = 160) {
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 640.dp),
+                    borderAccent = if (errorLogs.isNotEmpty()) {
+                        Color(0xFFF59E0B).copy(alpha = 0.72f)
+                    } else {
+                        FrostCyanBright.copy(alpha = 0.55f)
+                    }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ReceiptLong,
+                                    contentDescription = strings.errorLogTitle,
+                                    tint = if (errorLogs.isNotEmpty()) Color(0xFFFBBF24) else FrostCyanBright
+                                )
+                                Text(
+                                    text = strings.errorLogTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (errorLogs.isNotEmpty()) {
+                                        Color(0xFF92400E).copy(alpha = 0.85f)
+                                    } else {
+                                        Color(0xFF065F46).copy(alpha = 0.85f)
+                                    }
+                                ) {
+                                    Text(
+                                        text = strings.errorLogCountBadge(errorLogs.size),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+
+                                if (errorLogs.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = onClearErrorLogs,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("clear_error_logs_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DeleteOutline,
+                                            contentDescription = strings.errorLogClearBtn,
+                                            tint = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = strings.errorLogSub,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Normal,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xCC030912),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 96.dp, max = 230.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(12.dp)
+                            ) {
+                                if (errorLogs.isEmpty()) {
+                                    Text(
+                                        text = strings.errorLogEmpty,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.72f)
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        errorLogs.forEach { entry ->
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = "[${entry.formattedTime}] [${entry.tag}]",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFFFBBF24)
+                                                )
+                                                Text(
+                                                    text = entry.message,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = Color.White
+                                                )
+                                                if (!entry.stackTrace.isNullOrBlank()) {
+                                                    Text(
+                                                        text = entry.stackTrace,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        fontSize = 10.sp,
+                                                        lineHeight = 13.sp,
+                                                        color = Color.White.copy(alpha = 0.74f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val fullReport = onBuildErrorReport(null)
+                                    copyText(
+                                        context = context,
+                                        label = "AutoFreezer Error Log",
+                                        text = fullReport,
+                                        toastMessage = strings.errorLogCopiedToast
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("copy_error_logs_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ContentCopy,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.errorLogCopyBtn,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    val emailBody = onBuildErrorReport(7200)
+                                    sendReportEmail(
+                                        context = context,
+                                        toEmail = strings.bugReportEmail,
+                                        subject = "[Error Log] AutoFreezer Mifuyu Yukino Ai Service v${BuildConfig.VERSION_NAME}",
+                                        body = emailBody,
+                                        noEmailToast = strings.noEmailAppToast
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("send_error_logs_email_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Email,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.errorLogSendEmailBtn,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Bug Report via Email Card
         item(key = "bug_report_card") {
-            AnimatedGlassEntrance(delayMillis = 180) {
+            AnimatedGlassEntrance(delayMillis = 195) {
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -397,27 +624,19 @@ fun ProfileScreen(
 
                         Button(
                             onClick = {
-                                val deviceSummary = buildString {
-                                    appendLine("App: AutoFreezer Mifuyu Yukino Ai Service v${BuildConfig.VERSION_NAME}")
-                                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-                                    appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-                                    appendLine()
+                                val reportWithPrompt = buildString {
                                     appendLine("Deskripsi Bug / Bug Description:")
                                     appendLine("- ")
+                                    appendLine()
+                                    append(onBuildErrorReport(6800))
                                 }
-                                val mailUri = Uri.parse(
-                                    "mailto:${strings.bugReportEmail}" +
-                                        "?subject=${Uri.encode("[Bug Report] AutoFreezer Mifuyu Yukino Ai Service")}" +
-                                        "&body=${Uri.encode(deviceSummary)}"
+                                sendReportEmail(
+                                    context = context,
+                                    toEmail = strings.bugReportEmail,
+                                    subject = "[Bug Report] AutoFreezer Mifuyu Yukino Ai Service v${BuildConfig.VERSION_NAME}",
+                                    body = reportWithPrompt,
+                                    noEmailToast = strings.noEmailAppToast
                                 )
-                                val emailIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                try {
-                                    context.startActivity(emailIntent)
-                                } catch (_: Exception) {
-                                    copyText(context, "Email", strings.bugReportEmail, strings.noEmailAppToast)
-                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -448,7 +667,7 @@ fun ProfileScreen(
 
         // App Info Card
         item(key = "app_info_card") {
-            AnimatedGlassEntrance(delayMillis = 220) {
+            AnimatedGlassEntrance(delayMillis = 230) {
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -484,6 +703,44 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+}
+
+private fun sendReportEmail(
+    context: Context,
+    toEmail: String,
+    subject: String,
+    body: String,
+    noEmailToast: String
+) {
+    val mailUri = Uri.parse(
+        "mailto:$toEmail" +
+            "?subject=${Uri.encode(subject)}" +
+            "&body=${Uri.encode(body)}"
+    )
+    val sendToIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+        putExtra(Intent.EXTRA_EMAIL, arrayOf(toEmail))
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(sendToIntent)
+        return
+    } catch (_: Exception) {
+    }
+
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "message/rfc822"
+        putExtra(Intent.EXTRA_EMAIL, arrayOf(toEmail))
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(sendIntent)
+    } catch (_: Exception) {
+        copyText(context, "AutoFreezer Bug Report", "To: $toEmail\n\n$body", noEmailToast)
     }
 }
 

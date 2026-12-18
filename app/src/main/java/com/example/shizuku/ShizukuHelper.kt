@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
 import com.example.BuildConfig
+import com.example.data.AppErrorLogger
 import com.example.model.ShizukuStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +160,8 @@ class ShizukuHelper private constructor(context: Context) {
                     Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
                 }
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AppErrorLogger.logError("ShizukuPerm", "Gagal meminta izin Shizuku", t)
             refreshStatus()
         }
     }
@@ -186,7 +188,8 @@ class ShizukuHelper private constructor(context: Context) {
     private fun bindUserServiceAsync() {
         try {
             Shizuku.bindUserService(userServiceArgs, userServiceConnection)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            AppErrorLogger.logError("ShizukuBind", "Gagal bindUserServiceAsync", t)
             shellService = null
         }
     }
@@ -212,13 +215,17 @@ class ShizukuHelper private constructor(context: Context) {
             withContext(Dispatchers.Main) {
                 try {
                     Shizuku.bindUserService(userServiceArgs, userServiceConnection)
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    AppErrorLogger.logError("ShizukuBind", "Gagal bind Shizuku UserService", t)
                     deferred.complete(null)
                 }
             }
             val result = withTimeoutOrNull(4500L) { deferred.await() }
             if (pendingServiceDeferred === deferred) {
                 pendingServiceDeferred = null
+            }
+            if (result == null) {
+                AppErrorLogger.logError("ShizukuBind", "Timeout menghubungkan Shizuku UserService (4.5s)")
             }
             result
         }
@@ -238,6 +245,7 @@ class ShizukuHelper private constructor(context: Context) {
                     ShizukuStatus.PERMISSION_REQUIRED -> "Izin Shizuku / Shizuku Next belum diberikan."
                     ShizukuStatus.READY -> ""
                 }
+                AppErrorLogger.logError("Shizuku", "setPackageEnabled($packageName, $enabled) ditolak: $message")
                 return@withContext Result.failure(IllegalStateException(message))
             }
 
@@ -253,10 +261,12 @@ class ShizukuHelper private constructor(context: Context) {
                 } else {
                     val err = service.lastError?.takeIf { it.isNotBlank() }
                         ?: "Perintah Shizuku gagal (exitCode=$exitCode)"
+                    AppErrorLogger.logError("ShizukuExec", "pm($packageName, enabled=$enabled) gagal: $err")
                     Result.failure(IllegalStateException(err))
                 }
             } catch (e: Exception) {
                 shellService = null
+                AppErrorLogger.logError("ShizukuExec", "Exception saat pm($packageName, enabled=$enabled)", e)
                 Result.failure(e)
             }
         }

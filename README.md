@@ -1,7 +1,7 @@
 # ❄️ AutoFreezer — Mifuyu Yukino Ai Service
 
 <p align="center">
-  <strong>v2.3</strong> · Kotlin & Jetpack Compose · Shizuku / Shizuku Next / Sui & Root (<code>su</code>)
+  <strong>v2.4</strong> · Kotlin & Jetpack Compose · Shizuku / Shizuku Next / Sui & Root (<code>su</code>)
 </p>
 
 <p align="center">
@@ -70,7 +70,11 @@ Aplikasi utilitas Android berbasis **Kotlin** dan **Jetpack Compose** dengan des
 
 ### 📋 Riwayat Pembaruan (Setelah v2.0)
 
-#### **v2.3** *(Terbaru)*
+#### **v2.4** *(Terbaru)*
+- **Log Error Aplikasi & Crash Logger:** Mencatat otomatis error Shizuku, Root, Auto-Freeze, dan crash aplikasi secara persisten di tab **Profil**.
+- **Salin & Kirim Langsung ke Email:** Tombol satu ketuk untuk menyalin log lengkap atau langsung membuka aplikasi email menuju `mikonvidia@gmail.com` dengan info perangkat dan log error terlampir otomatis.
+
+#### **v2.3**
 - **Aman Saat Upload / Pilih File / Galeri / Kamera:** Saat membuka aplikasi dari Freezer (misalnya Telegram) lalu memilih unggah/lampirkan file yang otomatis membuka File Manager, Galeri, Photo Picker, Kamera, atau Intent Chooser, aplikasi utama tidak lagi ikut ter-freeze dan tetap aktif menunggu proses unggah selesai.
 
 #### **v2.2**
@@ -146,7 +150,11 @@ An Android utility app built with **Kotlin** and **Jetpack Compose** featuring a
 
 ### 📋 Changelog (Post-v2.0)
 
-#### **v2.3** *(Latest)*
+#### **v2.4** *(Latest)*
+- **In-App Error & Crash Log:** Automatically records Shizuku, Root, Auto-Freeze errors, and unexpected crashes persistently inside the **Profile** tab.
+- **One-Tap Copy & Direct Email Report:** Copy the full diagnostic log or tap **Send to Email** / **Send Bug Report** to launch your mail client pre-filled to `mikonvidia@gmail.com` with device info and error logs attached.
+
+#### **v2.3**
 - **Upload, File Picker, Gallery & Camera Flow Protection:** When launching an app from the Freezer (e.g., Telegram) and selecting upload/attach—which opens a File Manager, Gallery, Android Photo Picker, Camera, or Intent Chooser—the monitored app stays alive instead of prematurely auto-freezing mid-upload.
 
 #### **v2.2**
